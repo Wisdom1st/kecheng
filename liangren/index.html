@@ -1179,10 +1179,13 @@ function show(i,o){o=o||{};cur=Math.max(0,Math.min(slides.length-1,i));
 window.__show=(i,o)=>show(i,o||{reveals:"all"});
 function nextReveal(){const rs=revs(slides[cur]),n=cnt(slides[cur]);if(n<rs.length){rs[n].classList.add("on");}}
 function prevReveal(){const rs=revs(slides[cur]),n=cnt(slides[cur]);if(n>0){rs[n-1].classList.remove("on");}}
+function allOn(s){const rs=revs(s);return !rs.length||rs.every(e=>e.classList.contains("on"));}
+function revealRest(s){revs(s).forEach(e=>e.classList.add("on"));}
 function nextPage(){if(cur<slides.length-1)show(cur+1);}
 function prevPage(){if(cur>0)show(cur-1,{reveals:"all"});}
-function nextStep(){const rs=revs(slides[cur]),n=cnt(slides[cur]);if(n<rs.length){rs[n].classList.add("on");return;}nextPage();}
-window.__next=nextStep;window.__prev=prevPage;window.__nextPage=nextPage;window.__prevPage=prevPage;window.__nextReveal=nextReveal;window.__prevReveal=prevReveal;
+/* 前进：本页还有未显示要点则先全部显示，全部显示后再翻下一页 */
+function forward(){const s=slides[cur];if(!allOn(s)){revealRest(s);return;}nextPage();}
+window.__next=forward;window.__prev=prevPage;window.__nextPage=nextPage;window.__prevPage=prevPage;window.__nextReveal=nextReveal;window.__prevReveal=prevReveal;window.__forward=forward;
 function bind(id,f){const e=document.getElementById(id);if(e)e.addEventListener("click",ev=>{ev.stopPropagation();f();});}
 const toc=document.getElementById("toc");
 function tocT(){toc.classList.toggle("show");}
@@ -1191,37 +1194,36 @@ function fsT(){
   if(!document.fullscreenElement){if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}
   else if(document.exitFullscreen)document.exitFullscreen();
 }
-bind("prev",prevPage);bind("next",nextPage);bind("nbtn",notesT);bind("tbtn",tocT);
+bind("prev",prevPage);bind("next",forward);bind("nbtn",notesT);bind("tbtn",tocT);
 toc.querySelector(".x").addEventListener("click",e=>{e.stopPropagation();tocOff();});
-toc.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.stopPropagation();show(+a.dataset.go-1);tocOff();}));
+toc.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.stopPropagation();show(+a.dataset.go-1,{reveals:"all"});tocOff();}));
 addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,textarea"))return;
   const k=e.key;
-  if(k==="ArrowRight"){e.preventDefault();nextPage();}
+  if(k==="ArrowRight"||k==="PageDown"||k===" "){e.preventDefault();forward();}
   else if(k==="ArrowLeft"){e.preventDefault();prevPage();}
-  else if(k==="ArrowDown"||k==="PageDown"){e.preventDefault();nextReveal();}
+  else if(k==="ArrowDown"){e.preventDefault();nextReveal();}
   else if(k==="ArrowUp"||k==="PageUp"){e.preventDefault();prevReveal();}
-  else if(k===" "){e.preventDefault();nextStep();}
   else if(k==="n"||k==="N")notesT();
   else if(k==="m"||k==="M"||k==="g"||k==="G")tocT();
   else if(k==="Escape"){if(toc.classList.contains("show"))tocOff();else if(notes.classList.contains("show"))notes.classList.remove("show");}
   else if(k==="f"||k==="F")fsT();
-  else if(k==="Home")show(0);
+  else if(k==="Home")show(0,{reveals:"all"});
   else if(k==="End")show(slides.length-1,{reveals:"all"});
 });
-stage.addEventListener("click",e=>{if(e.target.closest("button,a,#timer,#toc,#notes,.footer"))return;nextStep();});
+stage.addEventListener("click",e=>{if(e.target.closest("button,a,#timer,#toc,#notes,.footer"))return;forward();});
 let tx=null,ty=null;
 addEventListener("touchstart",e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
 addEventListener("touchend",e=>{if(tx===null)return;if(e.target.closest&&e.target.closest("button,a,#timer,#toc,#notes"))return(tx=null);
   const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
-  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){if(dx<0)nextPage();else prevPage();}
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){if(dx<0)forward();else prevPage();}
   else if(Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.4){if(dy<0)nextReveal();else prevReveal();}
   tx=null;},{passive:true});
 const shot=/[?&]shot=(\d+)/.exec(location.search);
 const raw=location.hash;
 const pageHash=parseInt(raw.slice(1),10);
 if(shot){document.documentElement.classList.add("shot");show(+shot[1]-1,{reveals:"all"});}
-else show(isNaN(pageHash)?0:pageHash-1);
+else show(isNaN(pageHash)?0:pageHash-1,{reveals:"all"});
 })();
 
 </script>
